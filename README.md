@@ -1,43 +1,11 @@
-# BlueBuild Template &nbsp; [![bluebuild build badge](https://github.com/blue-build/template/actions/workflows/build.yml/badge.svg)](https://github.com/blue-build/template/actions/workflows/build.yml)
+# bazzite-deck-tvbox
 
-See the [BlueBuild docs](https://blue-build.org/how-to/setup/) for quick setup instructions for setting up your own repository based on this template.
+Bazzite Deck aligerado para usar una Lenovo Legion Go como TV box.
 
-After setup, it is recommended you update this README to describe your custom image.
+- Base: `ghcr.io/ublue-os/bazzite-deck:stable`
+- Servicios de fondo que no hacen falta, desactivados (`files/scripts/aligerar.sh`). No se borran paquetes del sistema.
+- SSH activo desde el primer arranque.
+- Flatpaks incluidos en la ISO: Chrome, Edge, chiaki-ng, Kodi, RetroDECK.
+- Al iniciar sesión en Steam por primera vez se añaden a la Biblioteca: YouTube (TV), Netflix, Disney+, Prime Video, Max, Paramount+, Xbox Cloud Gaming, GeForce NOW, chiaki-ng, Kodi y RetroDECK.
 
-## Installation
-
-> [!WARNING]  
-> [This is an experimental feature](https://www.fedoraproject.org/wiki/Changes/OstreeNativeContainerStable), try at your own discretion.
-
-To rebase an existing atomic Fedora installation to the latest build:
-
-- First rebase to the unsigned image, to get the proper signing keys and policies installed:
-  ```
-  bootc switch ghcr.io/blue-build/template:latest
-  ```
-- Reboot to complete the rebase:
-  ```
-  systemctl reboot
-  ```
-- Then rebase to the signed image, like so:
-  ```
-  bootc switch --enforce-container-sigpolicy ghcr.io/blue-build/template:latest
-  ```
-- Reboot again to complete the installation
-  ```
-  systemctl reboot
-  ```
-
-The `latest` tag will automatically point to the latest build. That build will still always use the Fedora version specified in `recipe.yml`, so you won't get accidentally updated to the next major version.
-
-## ISO
-
-If build on Fedora Atomic, you can generate an offline ISO with the instructions available [here](https://blue-build.org/how-to/generate-iso/#_top). These ISOs cannot unfortunately be distributed on GitHub for free due to large sizes, so for public projects something else has to be used for hosting.
-
-## Verification
-
-These images are signed with [Sigstore](https://www.sigstore.dev/)'s [cosign](https://github.com/sigstore/cosign). You can verify the signature by downloading the `cosign.pub` file from this repo and running the following command:
-
-```bash
-cosign verify --key cosign.pub ghcr.io/blue-build/template
-```
+La imagen se construye con `.github/workflows/build.yml` y la ISO con `.github/workflows/build_iso.yml` (lanzado a mano). El instalador está adaptado de [ublue-os/bazzite](https://github.com/ublue-os/bazzite/tree/main/installer).

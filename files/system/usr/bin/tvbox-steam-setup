@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+# Primer inicio de sesión en Steam: añade los accesos de la TV box a la Biblioteca.
+# Se ejecuta como servicio de usuario y solo hace el trabajo una vez por cuenta de Steam.
+set -uo pipefail
+STEAM="$HOME/.local/share/Steam"
+[[ -d "$STEAM" ]] || STEAM="$(readlink -f "$HOME/.steam/steam" 2>/dev/null)"
+STATE="$HOME/.local/state/tvbox"
+mkdir -p "$STATE"
+log() { echo "$(date '+%F %T') $*" | tee -a "$STATE/setup.log"; }
+
+# Espera a que haya una cuenta de Steam con sesión iniciada (userdata/<id> distinto de 0)
+while :; do
+  USERDIR=""
+  for d in "$STEAM"/userdata/*/config/localconfig.vdf; do
+    [[ -f "$d" ]] || continue
+    id="$(basename "$(dirname "$(dirname "$d")")")"
+    [[ "$id" == "0" ]] && continue
+    USERDIR="$(dirname "$d")"
+    break
+  done
+  [[ -n "$USERDIR" ]] && break
+  sleep 30
+done
+
+ID="$(basename "$(dirname "$USERDIR")")"
+[[ -f "$STATE/done-$ID" ]] && exit 0
+log "Cuenta de Steam $ID detectada. Esperando a que Steam termine de arrancar."
+sleep 90
+
+log "Cerrando Steam para añadir los accesos."
+steam -shutdown >/dev/null 2>&1 || true
+for _ in $(seq 1 60); do pgrep -x steam >/dev/null || break; sleep 2; done
+pkill -x steam 2>/dev/null || true
+sleep 3
+
+cp -a "$USERDIR/shortcuts.vdf" "$STATE/shortcuts.vdf.bak-$(date +%s)" 2>/dev/null || true
+if /usr/bin/python3 /usr/libexec/tvbox-shortcuts.py "$USERDIR/shortcuts.vdf" >>"$STATE/setup.log" 2>&1; then
+  touch "$STATE/done-$ID"
+  log "Accesos añadidos."
+else
+  log "ERROR al escribir shortcuts.vdf"
+fi
+# En modo juego la sesión de gamescope suele volver a abrir Steam sola.
+# Si en 60 s no ha vuelto, se reinicia el equipo una única vez.
+for _ in $(seq 1 30); do pgrep -x steam >/dev/null && exit 0; sleep 2; done
+log "Steam no volvió a abrirse: reiniciando."
+systemctl reboot

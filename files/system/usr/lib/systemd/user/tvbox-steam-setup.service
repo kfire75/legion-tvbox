@@ -1,0 +1,11 @@
+[Unit]
+Description=Accesos de la TV box en Steam (primer inicio de sesión)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/tvbox-steam-setup
+Restart=no
+
+[Install]
+WantedBy=default.target

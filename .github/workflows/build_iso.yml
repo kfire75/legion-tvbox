@@ -1,0 +1,83 @@
+# Construye la ISO instalable a partir de la imagen ghcr.io/kfire75/bazzite-deck-tvbox
+# Adaptado de github.com/ublue-os/bazzite/.github/workflows/build_iso.yml
+name: Build ISO
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-iso
+  cancel-in-progress: true
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      BASE_IMAGE: ghcr.io/ublue-os/bazzite:stable
+      INSTALL_IMAGE_PAYLOAD: ghcr.io/kfire75/bazzite-deck-tvbox:latest
+      ISO_NAME: bazzite-deck-tvbox-live-amd64.iso
+    steps:
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: true
+
+      - name: Mount Container Storage BTRFS Loopback
+        run: |
+          sudo truncate -s 110G /mnt/podman-storage.img
+          sudo mkfs.btrfs -f -m single -d single /mnt/podman-storage.img
+          sudo podman system reset --force
+          sudo systemctl stop podman.service
+          LOOP=$(sudo losetup --find --show --direct-io=on /mnt/podman-storage.img)
+          sudo mkdir -p /mnt/podman-storage
+          sudo mount -o compress-force=zstd:2,discard=async,noatime "$LOOP" /mnt/podman-storage
+          sudo mkdir -p /mnt/podman-storage/storage /mnt/podman-storage/tmp
+          sudo mount --bind /mnt/podman-storage/storage /var/lib/containers/storage
+          sudo systemctl start podman.service
+
+      - name: Checkout Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build Container Image
+        run: |
+          sudo env TMPDIR=/mnt/podman-storage/tmp podman build \
+            --cap-add sys_admin \
+            --security-opt label=disable \
+            --build-arg BASE_IMAGE="$BASE_IMAGE" \
+            --build-arg INSTALL_IMAGE_PAYLOAD="$INSTALL_IMAGE_PAYLOAD" \
+            --build-arg FLATPAK_DIR_SHORTNAME="kde_flatpaks" \
+            -t localhost/payload:latest installer/
+
+      - name: Show disk space
+        if: always()
+        run: |
+          sudo df -h
+          sudo du -sh /mnt/podman-storage.img
+
+      - name: Build ISO
+        uses: ublue-os/titanoboa@5c457c3d0518bd17e754be0fd98a60d29d26abb4
+        id: build
+        with:
+          image-ref: localhost/payload:latest
+          iso-dest: ${{ env.ISO_NAME }}
+
+      - name: Checksum
+        id: upload-directory
+        run: |
+          mkdir -p upload
+          mv "${{ steps.build.outputs.iso-dest }}" upload/
+          (cd upload && sha256sum "$ISO_NAME" | tee "$ISO_NAME-CHECKSUM")
+
+      - name: Upload ISO to Job Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bazzite-deck-tvbox-iso
+          path: upload
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0
