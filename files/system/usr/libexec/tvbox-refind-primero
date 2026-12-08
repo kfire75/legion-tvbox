@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Dual boot: si el gestor de arranque rEFInd (menú "TV y Juegos" / "Cerebro IA") está instalado,
+# lo deja primero en el orden de arranque. Instalar Bazzite pone a Fedora primero; esto lo corrige.
+set -uo pipefail
+[[ -d /sys/firmware/efi ]] || exit 0
+command -v efibootmgr >/dev/null || exit 0
+salida="$(efibootmgr)"
+refind="$(grep -iE '^Boot[0-9A-F]{4}\*? .*rEFInd' <<<"$salida" | head -1 | cut -c5-8)"
+[[ -n "$refind" ]] || exit 0
+orden="$(grep -E '^BootOrder:' <<<"$salida" | awk '{print $2}')"
+[[ "${orden%%,*}" == "$refind" ]] && exit 0
+nuevo="$refind,$(tr ',' '\n' <<<"$orden" | grep -v "^$refind$" | paste -sd, -)"
+efibootmgr -o "${nuevo%,}" >/dev/null && echo "rEFInd primero: ${nuevo%,}"

@@ -39,4 +39,7 @@ systemctl enable sshd.service
 # Crea los accesos de la TV box en Steam la primera vez que se inicia sesión en Steam
 systemctl --global enable tvbox-steam-setup.service
 
+# Dual boot: menú rEFInd siempre primero
+systemctl enable tvbox-refind-primero.service
+
 # Las actualizaciones automáticas (uupd.timer) se mantienen: solo se aplican al reiniciar.

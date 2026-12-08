@@ -1,0 +1,9 @@
+[Unit]
+Description=Deja el menú de arranque rEFInd primero (dual boot)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/tvbox-refind-primero
+
+[Install]
+WantedBy=multi-user.target
